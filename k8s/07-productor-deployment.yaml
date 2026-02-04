@@ -1,0 +1,78 @@
+# Microservicio Productor (Sensor IoT)
+
+# Desplegamos el sensor IoT simulado que genera los datos
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sensor-productor
+  namespace: sistema-monitoreo
+  labels:
+    app: productor
+    componente: sensor-iot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: productor
+  template:
+    metadata:
+      labels:
+        app: productor
+        componente: sensor-iot
+    spec:
+      initContainers:
+        - name: esperar-redis
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              echo "Esperando a que Redis esté disponible..."
+              until nc -z redis-servicio 6379; do
+                echo "Redis no disponible, reintentando en 2 segundos..."
+                sleep 2
+              done
+              echo "Redis está disponible!"
+      containers:
+        - name: sensor
+          image: python:3.11-alpine  # Imagen ligera escogida de Python
+          command:
+            - sh
+            - -c
+            - |
+              echo "Instalando dependencias..."
+              pip install --no-cache-dir redis
+              echo "Iniciando sensor IoT..."
+              python /scripts/sensor.py
+          env:
+            - name: REDIS_HOST
+              value: "redis-servicio"
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-credenciales
+                  key: redis-password
+            - name: SENSOR_ID
+              value: "rbt-01"
+            - name: INTERVALO_SEGUNDOS
+              value: "3"
+          volumeMounts:
+            - name: script-sensor
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "100m"
+      volumes:
+        - name: script-sensor
+          configMap:
+            name: productor-script
+            items:
+              - key: sensor.py
+                path: sensor.py

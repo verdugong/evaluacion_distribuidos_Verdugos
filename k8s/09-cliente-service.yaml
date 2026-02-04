@@ -1,0 +1,23 @@
+# Servicio NodePort para Cliente Web
+
+# Usamos nodeport para exponer Redis Commander externamente
+
+# Accesible desde el navegador
+apiVersion: v1
+kind: Service
+metadata:
+  name: cliente-servicio
+  namespace: sistema-monitoreo
+  labels:
+    app: cliente
+    componente: red
+spec:
+  type: NodePort
+  ports:
+    - port: 8081
+      targetPort: 8081
+      nodePort: 30080  # Puerto accesible
+      protocol: TCP
+      name: http
+  selector:
+    app: cliente

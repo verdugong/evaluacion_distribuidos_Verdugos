@@ -1,0 +1,106 @@
+# Script del Sensor IoT (Productor)
+
+# Aquí se contiene el script python que simula el sensor IoT
+# Genera datos aleatorios cada 3 segundos y se guardan en Redis
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: productor-script
+  namespace: sistema-monitoreo
+  labels:
+    app: productor
+    componente: script
+data:
+  sensor.py: |
+    #!/usr/bin/env python3
+    # ============================================
+    # SENSOR IoT SIMULADO - Productor de Datos
+    # ============================================
+    # este script simula un sensor que genera lecturas aleatorias y las almacena en Redis cada 3 segundos
+    
+    import redis
+    import json
+    import random
+    import time
+    import os
+    from datetime import datetime
+    
+    REDIS_HOST = os.environ.get('REDIS_HOST', 'redis-servicio')
+    REDIS_PORT = int(os.environ.get('REDIS_PORT', 6379))
+    REDIS_PASSWORD = os.environ.get('REDIS_PASSWORD', '')
+    SENSOR_ID = os.environ.get('SENSOR_ID', 'rbt-01')
+    INTERVALO_SEGUNDOS = int(os.environ.get('INTERVALO_SEGUNDOS', 3))
+    
+    def conectar_redis():
+        print(f"[INFO] Conectando a Redis en {REDIS_HOST}:{REDIS_PORT}...")
+        try:
+            cliente = redis.Redis(
+                host=REDIS_HOST,
+                port=REDIS_PORT,
+                password=REDIS_PASSWORD,
+                decode_responses=True
+            )
+            cliente.ping()
+            print("[OK] Conexión exitosa a Redis")
+            return cliente
+        except redis.AuthenticationError:
+            print("[ERROR] Fallo de autenticación - Contraseña incorrecta")
+            raise
+        except redis.ConnectionError as e:
+            print(f"[ERROR] No se pudo conectar a Redis: {e}")
+            raise
+    
+    def generar_dato_sensor():
+        """Aquí generamos un dato de sensor en formato JSON"""
+        dato = {
+            "sensor_id": SENSOR_ID,
+            "valor": round(random.uniform(0, 100), 2),
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
+        return dato
+    
+    def main():
+        print("=" * 50)
+        print("SENSOR IoT - PRODUCTOR DE DATOS")
+        print("=" * 50)
+        print(f"ID del Sensor: {SENSOR_ID}")
+        print(f"Intervalo: {INTERVALO_SEGUNDOS} segundos")
+        print("=" * 50)
+        
+        cliente = None
+        while cliente is None:
+            try:
+                cliente = conectar_redis()
+            except Exception as e:
+                print(f"[REINTENTO] Esperando 5 segundos antes de reintentar...")
+                time.sleep(5)
+        
+        contador = 0
+        while True:
+            try:
+                dato = generar_dato_sensor()
+                dato_json = json.dumps(dato)
+                
+                # guardamos en redis usando una lista para mantener el historial
+                cliente.lpush("lecturas_sensores", dato_json)
+
+                cliente.set(f"ultimo_dato:{SENSOR_ID}", dato_json)
+
+                cliente.ltrim("lecturas_sensores", 0, 999)
+                
+                contador += 1
+                print(f"[{contador}] Dato enviado: {dato_json}")
+                
+            except redis.ConnectionError:
+                print("[ERROR] Conexión perdida, reconectando...")
+                try:
+                    cliente = conectar_redis()
+                except:
+                    pass
+            except Exception as e:
+                print(f"[ERROR] Error inesperado: {e}")
+            
+            time.sleep(INTERVALO_SEGUNDOS)
+    
+    if __name__ == "__main__":
+        main()

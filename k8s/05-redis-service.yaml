@@ -1,0 +1,21 @@
+# ============================================
+# SERVICE - Servicio interno para Redis
+# ============================================
+# Expone Redis internamente en el cluster para que otros pods se conecten
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-servicio
+  namespace: sistema-monitoreo
+  labels:
+    app: redis
+    componente: red
+spec:
+  type: ClusterIP  # Solo accesible dentro del cluster
+  ports:
+    - port: 6379
+      targetPort: 6379
+      protocol: TCP
+      name: redis
+  selector:
+    app: redis

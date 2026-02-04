@@ -1,0 +1,73 @@
+# Base de datos redis
+
+# Despliega redis con autenticación obligatoria y con persistencia también
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-db
+  namespace: sistema-monitoreo
+  labels:
+    app: redis
+    componente: base-de-datos
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+        componente: base-de-datos
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine  # Imagen ligera escogida de redis con alpine
+          ports:
+            - containerPort: 6379
+              name: redis-puerto
+          command:
+            - redis-server
+          args:
+            - "--requirepass"
+            - "$(REDIS_PASSWORD)"
+            - "--appendonly"
+            - "yes"
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-credenciales
+                  key: redis-password
+          volumeMounts:
+            - name: redis-almacenamiento
+              mountPath: /data  # Directorio donde redis guarda los datos
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+          livenessProbe:
+            exec:
+              command:
+                - redis-cli
+                - -a
+                - "$(REDIS_PASSWORD)"
+                - ping
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          readinessProbe:
+            exec:
+              command:
+                - redis-cli
+                - -a
+                - "$(REDIS_PASSWORD)"
+                - ping
+            initialDelaySeconds: 5
+            periodSeconds: 3
+      volumes:
+        - name: redis-almacenamiento
+          persistentVolumeClaim:
+            claimName: redis-datos-pvc

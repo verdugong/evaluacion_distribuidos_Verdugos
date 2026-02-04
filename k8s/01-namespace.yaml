@@ -1,0 +1,9 @@
+# Espacio de nombres para el sistema de monitoreo
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sistema-monitoreo
+  labels:
+    app: monitoreo-almacenes
+    descripcion: sistema-de-monitoreo-iot

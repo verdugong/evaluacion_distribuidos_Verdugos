@@ -1,0 +1,76 @@
+# Cliente Web (Redis Commander)
+
+# Desplegamos Redis Commander para visualizar los datos a través de una interfaz web
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cliente-web
+  namespace: sistema-monitoreo
+  labels:
+    app: cliente
+    componente: visualizacion
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cliente
+  template:
+    metadata:
+      labels:
+        app: cliente
+        componente: visualizacion
+    spec:
+      initContainers:
+        - name: esperar-redis
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              echo "Esperando a que Redis esté disponible..."
+              until nc -z redis-servicio 6379; do
+                echo "Redis no disponible, reintentando en 2 segundos..."
+                sleep 2
+              done
+              echo "Redis está disponible!"
+      containers:
+        - name: redis-commander
+          # Redis Commander será nuestra interfaz web para Redis
+          image: rediscommander/redis-commander:latest
+          ports:
+            - containerPort: 8081
+              name: http-web
+          env:
+            - name: REDIS_HOST
+              value: "redis-servicio"
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-credenciales
+                  key: redis-password
+            # Autenticación
+            - name: HTTP_USER
+              value: "admin"
+            - name: HTTP_PASSWORD
+              value: "admin123"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 5

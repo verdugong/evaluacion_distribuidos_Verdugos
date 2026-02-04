@@ -1,0 +1,18 @@
+# Almacenamiento persistente para redis
+
+# Garantiza que los datos de redis sobrevivan a los reinicios del pod
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-datos-pvc
+  namespace: sistema-monitoreo
+  labels:
+    app: redis
+    componente: almacenamiento
+spec:
+  accessModes:
+    - ReadWriteOnce  
+  resources:
+    requests:
+      storage: 1Gi 
